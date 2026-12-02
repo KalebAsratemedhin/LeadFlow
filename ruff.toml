@@ -1,0 +1,10 @@
+# Lint/format settings for the whole repo (backend, devtools, n8n builder).
+line-length = 110
+target-version = "py313"
+
+[lint]
+select = ["E", "F", "I", "B", "UP", "ASYNC"]
+ignore = ["E501"]  # ruff format handles wrapping; long strings/docstrings are fine
+
+[lint.isort]
+known-first-party = ["src"]

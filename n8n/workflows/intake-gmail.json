@@ -49,7 +49,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "http://intake:8000/v1/intake/gmail",
+        "url": "http://leadflow:8000/v1/intake/gmail",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,

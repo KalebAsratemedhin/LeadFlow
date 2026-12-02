@@ -1,0 +1,63 @@
+# Local stack: Postgres, the intake service and n8n. Production runs the intake service next to the client's own n8n.
+# Run from backend/. The fixed project name keeps the existing volumes (n8n data, signed-in Gmail credential).
+name: n8n-sample
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: intake
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-intake}
+      POSTGRES_DB: intake
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../devtools/create-n8n-db.sql:/docker-entrypoint-initdb.d/10-n8n.sql:ro
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U intake -d intake"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  leadflow:  # the FastAPI backend (backend/). N8N_URL / CALLBACK_BASE_URL in .env point it at a hosted n8n
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://intake:${POSTGRES_PASSWORD:-intake}@db:5432/intake
+      CALLBACK_BASE_URL: ${CALLBACK_BASE_URL:-http://leadflow:8000}
+      N8N_SEND_REPLY_URL: ${N8N_URL:-http://n8n:5678}/webhook/intake/send-reply
+      N8N_ROUTE_URL: ${N8N_URL:-http://n8n:5678}/webhook/intake/route
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  n8n:
+    image: n8nio/n8n:${N8N_VERSION:-3.4.1}
+    restart: unless-stopped
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: db
+      DB_POSTGRESDB_DATABASE: n8n
+      DB_POSTGRESDB_USER: intake
+      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD:-intake}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?set N8N_ENCRYPTION_KEY in .env}
+      # Public URL n8n gives to Meta etc. For WhatsApp testing, set N8N_PUBLIC_URL in .env to your tunnel.
+      N8N_WEBHOOK_URL: ${N8N_PUBLIC_URL:-http://localhost:5678/}
+      N8N_SECURE_COOKIE: "false"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      GENERIC_TIMEZONE: ${TIMEZONE:-Europe/London}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "5678:5678"
+    volumes:
+      - n8ndata:/home/node/.n8n
+
+volumes:
+  pgdata:
+  n8ndata:

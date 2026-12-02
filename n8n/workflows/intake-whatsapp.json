@@ -37,7 +37,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "http://intake:8000/v1/intake/whatsapp",
+        "url": "http://leadflow:8000/v1/intake/whatsapp",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,

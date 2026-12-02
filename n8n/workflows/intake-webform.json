@@ -31,7 +31,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "http://intake:8000/v1/intake/webform",
+        "url": "http://leadflow:8000/v1/intake/webform",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,

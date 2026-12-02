@@ -25,7 +25,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "http://intake:8000/v1/failures",
+        "url": "http://leadflow:8000/v1/failures",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,

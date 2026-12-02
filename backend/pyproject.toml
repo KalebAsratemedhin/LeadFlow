@@ -1,0 +1,40 @@
+[project]
+name = "recruit-intake"
+version = "0.1.0"
+description = "Intake service for the n8n recruitment-inquiry workflows: Gemini classification, dedupe, HubSpot payloads, draft review and failure log."
+requires-python = ">=3.13"
+dependencies = [
+    "aiosqlite>=0.22.1",
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
+    "fastapi[standard]>=0.165.0",
+    "google-genai>=3.6.1",
+    "httpx>=0.29.0",
+    "pydantic-settings>=2.16.3",
+    "sqlalchemy[asyncio]>=2",
+]
+
+[project.scripts]
+recruit-intake = "src.cli:main"
+
+[tool.uv.build-backend]
+# The code lives directly in src/, so `src` is the package (imports: `from src.config import ...`).
+module-name = "src"
+module-root = ""
+
+[build-system]
+requires = ["uv_build>=0.13.4,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "respx>=0.23.1",
+    "ruff>=0.17.6",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]

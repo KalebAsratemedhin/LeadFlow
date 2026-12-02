@@ -26,7 +26,7 @@ WF = {
 CRED = {
     "service": {"httpHeaderAuth": {"id": "svcApiKeyCred001", "name": "Intake service (X-API-Key)"}},
     "callback": {"httpHeaderAuth": {"id": "callbackHdrAuth1", "name": "Intake callback (X-Intake-Secret)"}},
-    "hubspot": {"hubspotAppToken": {"id": "hubspotTokenCrd1", "name": "HubSpot private app"}},
+    "hubspot": {"hubspotAppToken": {"id": "hubspotTokenCrd1", "name": "HubSpot service key"}},
     "slack": {"slackApi": {"id": "slackBotCred0001", "name": "Slack bot"}},
     "gmail": {"gmailOAuth2": {"id": "gmailOAuthCred01", "name": "Gmail (shared inbox)"}},
     "whatsapp": {"whatsAppApi": {"id": "waApiCred0000001", "name": "WhatsApp Business"}},
@@ -415,7 +415,9 @@ def route_inquiry(sales_channel: str) -> Workflow:
     p, x = http(
         "PUT",
         base
-        + "/crm/v4/objects/contacts/{{ $('Contact ID').first().json.contact_id }}/associations/default/companies/{{ $json.results[0].id }}",
+        # v3, not v4: HubSpot ends v4 support on 2027-03-30 (no end date announced for v3).
+        + "/crm/v3/objects/contacts/{{ $('Contact ID').first().json.contact_id }}/associations/companies/"
+        "{{ $json.results[0].id }}/{{ " + P + ".hubspot.company.link_association_type_id }}",
         cred="hubspot",
     )
     wf.add("Link contact to company", "httpRequest", 4.2, (2860, -200), p, **x)
@@ -645,7 +647,9 @@ def error_handler(svc: str, ops_channel: str) -> Workflow:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--service-url", default="http://intake:8000", help="How n8n reaches the intake service")
+    ap.add_argument(
+        "--service-url", default="http://leadflow:8000", help="How n8n reaches the intake service"
+    )
     ap.add_argument(
         "--gmail-sender-name", default="Recruitment Team", help="Display name on replies sent from Gmail"
     )
