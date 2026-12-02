@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inquiry review</title>
+<style>
+  :root { --fg:#1d1d1f; --muted:#6b6b70; --line:#e3e3e6; --bg:#fafafa; --card:#fff; --accent:#1a5fd0; --warn:#b3261e; --ok:#1e7a3c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--fg); background:var(--bg); }
+  header { padding:16px 24px; border-bottom:1px solid var(--line); background:var(--card); display:flex; justify-content:space-between; align-items:baseline; }
+  header h1 { font-size:18px; margin:0; }
+  main { max-width:900px; margin:0 auto; padding:24px; }
+  h2 { font-size:16px; margin:32px 0 12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:12px; }
+  .meta { color:var(--muted); font-size:13px; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; border:1px solid var(--line); margin-right:4px; }
+  .tag.high { color:var(--warn); border-color:var(--warn); }
+  blockquote { margin:8px 0; padding:8px 12px; border-left:3px solid var(--line); color:#3a3a3c; white-space:pre-wrap; }
+  textarea, input[type=text] { width:100%; font:inherit; padding:8px; border:1px solid var(--line); border-radius:6px; }
+  textarea { min-height:140px; }
+  .actions { display:flex; gap:8px; margin-top:8px; align-items:center; }
+  button { font:inherit; padding:6px 14px; border-radius:6px; border:1px solid var(--line); background:var(--card); cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .flash { background:#eef4ff; border:1px solid #c9dafc; padding:8px 12px; border-radius:6px; }
+  .error { color:var(--warn); font-size:13px; }
+  .empty { color:var(--muted); }
+</style>
+</head>
+<body>
+<header><h1>Inquiry review</h1><span class="meta">Signed in as {{ reviewer }}</span></header>
+<main>
+  {% if msg %}<p class="flash">{{ msg }}</p>{% endif %}
+
+  <h2>Draft replies waiting for approval ({{ drafts|length }})</h2>
+  {% for d in drafts %}
+  {% set i = d.inquiry %}
+  <div class="card">
+    <div>
+      <span class="tag">{{ i.inquiry_type }}</span>
+      <span class="tag {{ 'high' if i.urgency == 'high' else '' }}">{{ i.urgency }} urgency</span>
+      <span class="tag">{{ i.source }}</span>
+      <strong>{{ i.contact_name or i.contact_email or i.contact_phone }}</strong>
+      {% if i.contact_company %}· {{ i.contact_company }}{% endif %}
+    </div>
+    <div class="meta">Received {{ i.received_at.strftime('%d %b %H:%M') }} · reply via {{ d.channel }}{% if d.to_address %} to {{ d.to_address }}{% endif %}</div>
+    <blockquote>{{ i.body }}</blockquote>
+    {% if d.error %}<p class="error">Last send failed: {{ d.error }}</p>{% endif %}
+    <form method="post" action="/review/drafts/{{ d.id }}">
+      {% if d.channel == 'email' %}<input type="text" name="subject" value="{{ d.subject or '' }}" aria-label="Subject">{% endif %}
+      <textarea name="body" aria-label="Reply">{{ d.body }}</textarea>
+      <div class="actions">
+        {% if d.channel in ('email', 'whatsapp') %}<button class="primary" name="action" value="send">Approve &amp; send</button>{% endif %}
+        <button name="action" value="save">Save edits</button>
+        <button name="action" value="reject">Reject</button>
+      </div>
+    </form>
+  </div>
+  {% else %}<p class="empty">Nothing waiting.</p>{% endfor %}
+
+  <h2>Unsure classifications ({{ to_review|length }})</h2>
+  {% for i in to_review %}
+  <div class="card">
+    <div><strong>{{ i.contact_name or i.contact_email or i.contact_phone }}</strong> <span class="meta">via {{ i.source }}, AI guessed {{ i.inquiry_type }} ({{ '%.0f'|format((i.confidence or 0) * 100) }}%)</span></div>
+    {% if i.classification %}<div class="meta">{{ i.classification.reasoning }}</div>{% endif %}
+    <blockquote>{{ i.body }}</blockquote>
+    <form method="post" action="/review/inquiries/{{ i.id }}/type" class="actions">
+      <button name="type" value="employer">Employer</button>
+      <button name="type" value="candidate">Candidate</button>
+      <button name="type" value="spam">Spam</button>
+    </form>
+  </div>
+  {% else %}<p class="empty">Nothing waiting.</p>{% endfor %}
+
+  <h2>Messages that could not be classified ({{ failed_inquiries|length }})</h2>
+  {% for i in failed_inquiries %}
+  <div class="card">
+    <div><strong>#{{ i.id }}</strong> {{ i.contact_name or i.contact_email or i.contact_phone or 'unknown sender' }} <span class="meta">via {{ i.source }}</span></div>
+    <p class="error">{{ i.last_error }}</p>
+    <blockquote>{{ i.body }}</blockquote>
+    <form method="post" action="/review/inquiries/{{ i.id }}/retry" class="actions"><button>Retry</button></form>
+  </div>
+  {% else %}<p class="empty">None.</p>{% endfor %}
+
+  <h2>Failure log ({{ failed_runs|length }} unresolved)</h2>
+  {% for r in failed_runs %}
+  <div class="card">
+    <div><span class="tag">{{ r.origin }}</span><strong>{{ r.workflow_name or 'Intake service' }}</strong> · {{ r.step or '?' }}
+      <span class="meta">{{ r.created_at.strftime('%d %b %H:%M') }}{% if r.inquiry_id %} · inquiry #{{ r.inquiry_id }}{% endif %}</span></div>
+    <p class="error">{{ r.error_message }}</p>
+    <form method="post" action="/review/failed-runs/{{ r.id }}/resolve" class="actions">
+      {% if r.execution_url %}<a href="{{ r.execution_url }}" target="_blank" rel="noopener">Open execution in n8n</a>
+      {% elif r.execution_id %}<span class="meta">n8n execution {{ r.execution_id }}</span>{% endif %}
+      <button>Mark resolved</button>
+    </form>
+  </div>
+  {% else %}<p class="empty">No failures.</p>{% endfor %}
+</main>
+</body>
+</html>

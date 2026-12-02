@@ -1,0 +1,180 @@
+{
+  "id": "intakeWebform001",
+  "name": "Intake: Website form",
+  "active": false,
+  "nodes": [
+    {
+      "id": "2b7eb6da-ff57-f311-556e-abacae61a445",
+      "name": "Website form",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "inquiry/webform",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "c05158f0-8d69-928e-fe37-a5322f07f1cb"
+    },
+    {
+      "id": "387ec36c-996c-f3d7-0063-b6b94e6b8c19",
+      "name": "Classify (intake service)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://intake:8000/v1/intake/webform",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ form: $json.body, secret: $json.query.secret || null }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "svcApiKeyCred001",
+          "name": "Intake service (X-API-Key)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "2069e701-32dd-9f67-e4e4-60f503229313",
+      "name": "One item per inquiry",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "fieldToSplitOut": "items",
+        "options": {}
+      }
+    },
+    {
+      "id": "2a34598d-0d15-23a7-f754-2f0bc6712587",
+      "name": "Needs HubSpot?",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "a6d270e4-9ccd-b5a5-4f5d-09b4bd02d221",
+              "leftValue": "={{ ['employer', 'candidate'].includes($json.route) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "754283ad-28b5-b2c2-cbee-27db214b7f76",
+      "name": "Route inquiry",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "routeInquiry0001",
+          "mode": "id",
+          "cachedResultName": "Route inquiry"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Website form": {
+      "main": [
+        [
+          {
+            "node": "Classify (intake service)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify (intake service)": {
+      "main": [
+        [
+          {
+            "node": "One item per inquiry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per inquiry": {
+      "main": [
+        [
+          {
+            "node": "Needs HubSpot?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs HubSpot?": {
+      "main": [
+        [
+          {
+            "node": "Route inquiry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "errorWorkflow": "errorHandler0001"
+  },
+  "pinData": {},
+  "tags": []
+}

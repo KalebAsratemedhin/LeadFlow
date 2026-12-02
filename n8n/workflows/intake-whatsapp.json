@@ -1,0 +1,186 @@
+{
+  "id": "intakeWhatsApp01",
+  "name": "Intake: WhatsApp",
+  "active": false,
+  "nodes": [
+    {
+      "id": "cf9e2f81-95d5-454c-54d5-23ca901c96a5",
+      "name": "WhatsApp messages",
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "updates": [
+          "messages"
+        ],
+        "options": {}
+      },
+      "credentials": {
+        "whatsAppTriggerApi": {
+          "id": "waTriggerCred001",
+          "name": "WhatsApp trigger (Meta app)"
+        }
+      },
+      "webhookId": "419a5074-5f15-0939-ac2a-ec33ae4adfca"
+    },
+    {
+      "id": "10a80941-d899-f73a-a733-26f10ce98328",
+      "name": "Classify (intake service)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://intake:8000/v1/intake/whatsapp",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "svcApiKeyCred001",
+          "name": "Intake service (X-API-Key)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "f602f380-a334-1b4f-d311-f6622e01b0f6",
+      "name": "One item per inquiry",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "fieldToSplitOut": "items",
+        "options": {}
+      }
+    },
+    {
+      "id": "51aba409-11a3-12a0-2cd9-d697cf642335",
+      "name": "Needs HubSpot?",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "918afa90-c455-3ebe-d398-be3f1a3d373e",
+              "leftValue": "={{ ['employer', 'candidate'].includes($json.route) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "aebb9a0b-a8a6-096d-95e9-35e3ee09a6b4",
+      "name": "Route inquiry",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "routeInquiry0001",
+          "mode": "id",
+          "cachedResultName": "Route inquiry"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      }
+    }
+  ],
+  "connections": {
+    "WhatsApp messages": {
+      "main": [
+        [
+          {
+            "node": "Classify (intake service)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify (intake service)": {
+      "main": [
+        [
+          {
+            "node": "One item per inquiry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per inquiry": {
+      "main": [
+        [
+          {
+            "node": "Needs HubSpot?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs HubSpot?": {
+      "main": [
+        [
+          {
+            "node": "Route inquiry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "errorWorkflow": "errorHandler0001"
+  },
+  "pinData": {},
+  "tags": []
+}

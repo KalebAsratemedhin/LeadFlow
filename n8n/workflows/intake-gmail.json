@@ -1,0 +1,198 @@
+{
+  "id": "intakeGmail00001",
+  "name": "Intake: Gmail",
+  "active": false,
+  "nodes": [
+    {
+      "id": "b44c183a-f69c-a4d0-fe7f-94e6f69d0a76",
+      "name": "New Gmail message",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "authentication": "oAuth2",
+        "event": "messageReceived",
+        "simple": false,
+        "filters": {
+          "q": "in:inbox -category:promotions -category:social -category:updates -category:forums",
+          "readStatus": "both"
+        },
+        "options": {
+          "downloadAttachments": false
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "gmailOAuthCred01",
+          "name": "Gmail (shared inbox)"
+        }
+      }
+    },
+    {
+      "id": "983439be-7d92-ef99-6b19-e1bd1622c877",
+      "name": "Classify (intake service)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://intake:8000/v1/intake/gmail",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "svcApiKeyCred001",
+          "name": "Intake service (X-API-Key)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "98f5af8c-3789-3246-13cb-97dcd1ebc312",
+      "name": "One item per inquiry",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "fieldToSplitOut": "items",
+        "options": {}
+      }
+    },
+    {
+      "id": "6e64156b-63bf-6e0b-8eca-c45b03ead100",
+      "name": "Needs HubSpot?",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c7c0c70a-7150-4d5c-008c-7acda7f99c48",
+              "leftValue": "={{ ['employer', 'candidate'].includes($json.route) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "0f85b77f-da19-c25d-0615-c392e32e9502",
+      "name": "Route inquiry",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "routeInquiry0001",
+          "mode": "id",
+          "cachedResultName": "Route inquiry"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      }
+    }
+  ],
+  "connections": {
+    "New Gmail message": {
+      "main": [
+        [
+          {
+            "node": "Classify (intake service)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify (intake service)": {
+      "main": [
+        [
+          {
+            "node": "One item per inquiry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per inquiry": {
+      "main": [
+        [
+          {
+            "node": "Needs HubSpot?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs HubSpot?": {
+      "main": [
+        [
+          {
+            "node": "Route inquiry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "errorWorkflow": "errorHandler0001"
+  },
+  "pinData": {},
+  "tags": []
+}

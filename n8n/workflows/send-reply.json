@@ -1,0 +1,321 @@
+{
+  "id": "sendReply0000001",
+  "name": "Send reply",
+  "active": false,
+  "nodes": [
+    {
+      "id": "ac4703b6-0180-a5cf-268e-ddbfbb944fcb",
+      "name": "From review page",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "intake/send-reply",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "1b357f2f-28c9-0b91-a81f-d32a120fc19b",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "callbackHdrAuth1",
+          "name": "Intake callback (X-Intake-Secret)"
+        }
+      }
+    },
+    {
+      "id": "6db75ed1-7756-6ab3-bab4-1b3a05d79e96",
+      "name": "Channel",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "627e74ed-f7d1-1a73-b7ac-c0f00e347fba",
+                    "leftValue": "={{ $json.body.channel === 'email' ? ($json.body.reply_to_message_id ? 'gmail_reply' : 'gmail_new') : $json.body.channel }}",
+                    "rightValue": "gmail_reply",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "gmail_reply"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "b3f72cc8-2947-bfe1-87cf-2c019b2c57ab",
+                    "leftValue": "={{ $json.body.channel === 'email' ? ($json.body.reply_to_message_id ? 'gmail_reply' : 'gmail_new') : $json.body.channel }}",
+                    "rightValue": "gmail_new",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "gmail_new"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "6e0f1901-7675-1f06-13e1-21a1637d531c",
+                    "leftValue": "={{ $json.body.channel === 'email' ? ($json.body.reply_to_message_id ? 'gmail_reply' : 'gmail_new') : $json.body.channel }}",
+                    "rightValue": "whatsapp",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "whatsapp"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "unsupported"
+        }
+      }
+    },
+    {
+      "id": "03059af6-452d-c70d-49c9-25b3e6e514b7",
+      "name": "Reply in Gmail thread",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        460,
+        -200
+      ],
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "message",
+        "operation": "reply",
+        "messageId": "={{ $('From review page').first().json.body.reply_to_message_id }}",
+        "emailType": "text",
+        "message": "={{ $('From review page').first().json.body.body }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "Recruitment Team",
+          "replyToSenderOnly": true
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "gmailOAuthCred01",
+          "name": "Gmail (shared inbox)"
+        }
+      }
+    },
+    {
+      "id": "a40f218f-f37f-5e5e-7105-8c0418ed9610",
+      "name": "Send new Gmail",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        460,
+        -60
+      ],
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $('From review page').first().json.body.to }}",
+        "subject": "={{ $('From review page').first().json.body.subject }}",
+        "emailType": "text",
+        "message": "={{ $('From review page').first().json.body.body }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "Recruitment Team"
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "gmailOAuthCred01",
+          "name": "Gmail (shared inbox)"
+        }
+      }
+    },
+    {
+      "id": "2ed31b99-d6c4-22ee-75e3-634ee556c607",
+      "name": "Send WhatsApp",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        460,
+        80
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "phoneNumberId": "REPLACE_WITH_PHONE_NUMBER_ID",
+        "recipientPhoneNumber": "={{ $('From review page').first().json.body.to }}",
+        "messageType": "text",
+        "textBody": "={{ $('From review page').first().json.body.body }}",
+        "additionalFields": {}
+      },
+      "credentials": {
+        "whatsAppApi": {
+          "id": "waApiCred0000001",
+          "name": "WhatsApp Business"
+        }
+      }
+    },
+    {
+      "id": "95cddfa6-5b83-be84-7bdc-95a75b28d6ea",
+      "name": "Sent",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        700,
+        -60
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, channel: $('From review page').first().json.body.channel, draft_id: $('From review page').first().json.body.draft_id }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "5acf557c-287a-318b-33ea-e1e20af0ff51",
+      "name": "Unsupported channel",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        460,
+        220
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: 'Unsupported channel: ' + $json.body.channel }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    }
+  ],
+  "connections": {
+    "From review page": {
+      "main": [
+        [
+          {
+            "node": "Channel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Channel": {
+      "main": [
+        [
+          {
+            "node": "Reply in Gmail thread",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send new Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unsupported channel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply in Gmail thread": {
+      "main": [
+        [
+          {
+            "node": "Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send new Gmail": {
+      "main": [
+        [
+          {
+            "node": "Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "errorWorkflow": "errorHandler0001"
+  },
+  "pinData": {},
+  "tags": []
+}
