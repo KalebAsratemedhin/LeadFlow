@@ -17,5 +17,5 @@ USER app
 ENV PATH="/app/.venv/bin:$PATH"
 EXPOSE 8000
 
-# Apply migrations, then serve.
-CMD ["sh", "-c", "alembic upgrade head && recruit-intake seed-admin && uvicorn src.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'"]
+# Apply migrations, create the seed admin if missing, then serve on $PORT (Render sets it; 8000 otherwise).
+CMD ["sh", "-c", "alembic upgrade head && recruit-intake seed-admin && exec uvicorn src.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]

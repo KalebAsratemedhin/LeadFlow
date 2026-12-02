@@ -242,6 +242,23 @@ workflow logs it to the backend and alerts Slack #ops. Messages that couldn't be
 Configure it with the variables in `backend/.env.example`. Set `DASHBOARD_URL` to the dashboard's
 public `https://` URL; this also marks the session cookie Secure.
 
+The **Backend image** GitHub workflow (`.github/workflows/backend-image.yml`) lints and tests the
+backend. It then pushes the image to `ghcr.io/<owner>/leadflow-backend`, tagged `latest` on every
+push to `main`, `sha-<commit>` on every build and `1.2.3` for a `v1.2.3` tag. To run it on Render:
+
+1. Create a Postgres database, for example on Neon or Render.
+2. Create a **Web Service → Existing image** with `ghcr.io/<owner>/leadflow-backend:latest`. If the
+   package is private, add a registry credential: your GitHub username and a personal access token
+   with `read:packages`. Otherwise make the package public under the repository's **Packages**.
+3. Add the variables from `backend/.env.example`. Paste the database's connection string into
+   `DATABASE_URL` as given: the backend converts `postgresql://…?sslmode=require` for its driver.
+   On Neon, use the direct connection string (connection pooling off): the backend is a single
+   process with its own small pool, so it doesn't need Neon's pooler. Set `PUBLIC_BASE_URL` to the
+   service's `https://…onrender.com` URL. The container listens on Render's `$PORT`, runs migrations and
+   creates the seed admin on every start.
+4. Set the health check path to `/health`. To deploy each new image automatically, copy the
+   service's **Deploy hook** URL and call it after the push, or redeploy from Render's dashboard.
+
 **Dashboard.** Run `npm run build && npm start` in `frontend/`, with `BACKEND_URL` set to the
 backend's address.
 
